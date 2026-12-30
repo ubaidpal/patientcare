@@ -89,7 +89,7 @@ class HealthRepository {
   }
 
   Future<List<MetricType>> metricTypes() async {
-    final rows = await db.query('metric_types', orderBy: 'is_system DESC, name ASC');
+    final rows = await db.query('metric_types', orderBy: "CASE name WHEN 'Blood pressure' THEN 0 WHEN 'Blood glucose' THEN 1 ELSE 2 END, name ASC");
     return rows.map(MetricType.fromMap).toList();
   }
 

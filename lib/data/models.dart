@@ -1,3 +1,5 @@
+import '../core/vitals.dart';
+
 class FamilyMember {
   FamilyMember({
     this.id,
@@ -103,6 +105,10 @@ class MetricType {
     this.unit = '',
     this.category = 'custom',
     this.valueKind = 'number',
+    this.referenceLow,
+    this.referenceHigh,
+    this.secondaryLow,
+    this.secondaryHigh,
     this.isSystem = false,
   });
 
@@ -111,6 +117,10 @@ class MetricType {
   final String unit;
   final String category;
   final String valueKind;
+  final double? referenceLow;
+  final double? referenceHigh;
+  final double? secondaryLow;
+  final double? secondaryHigh;
   final bool isSystem;
 
   factory MetricType.fromMap(Map<String, Object?> map) => MetricType(
@@ -119,6 +129,10 @@ class MetricType {
         unit: map['unit'] as String? ?? '',
         category: map['category'] as String? ?? 'custom',
         valueKind: map['value_kind'] as String? ?? 'number',
+        referenceLow: (map['reference_low'] as num?)?.toDouble(),
+        referenceHigh: (map['reference_high'] as num?)?.toDouble(),
+        secondaryLow: (map['secondary_low'] as num?)?.toDouble(),
+        secondaryHigh: (map['secondary_high'] as num?)?.toDouble(),
         isSystem: (map['is_system'] as int? ?? 0) == 1,
       );
 }
@@ -148,16 +162,19 @@ class HealthMetric {
   final String recordedAt;
   final String notes;
 
+  double? get chartValue => value ?? parseBloodPressure(textValue)?.systolic;
+
+  double? get chartSecondary => valueSecondary ?? parseBloodPressure(textValue)?.diastolic;
+
   String get displayValue {
-    if (valueSecondary != null && value != null) {
-      return '${_fmt(value!)}/${_fmt(valueSecondary!)} $unit'.trim();
+    final systolic = chartValue;
+    final diastolic = chartSecondary;
+    if (systolic != null && diastolic != null) {
+      return '${formatMetricNumber(systolic)}/${formatMetricNumber(diastolic)} $unit'.trim();
     }
-    if (value != null) return '${_fmt(value!)} $unit'.trim();
+    if (systolic != null) return '${formatMetricNumber(systolic)} $unit'.trim();
     return textValue;
   }
-
-  static String _fmt(double value) =>
-      value == value.roundToDouble() ? value.toStringAsFixed(0) : value.toStringAsFixed(1);
 }
 
 class LabTest {

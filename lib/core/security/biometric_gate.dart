@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:local_auth/local_auth.dart';
 
 class BiometricGate {
@@ -7,7 +8,9 @@ class BiometricGate {
   Future<bool> get isAvailable async {
     if (kIsWeb) return false;
     try {
-      return await _auth.canCheckBiometrics || await _auth.isDeviceSupported();
+      final canCheck = await _auth.canCheckBiometrics;
+      final supported = await _auth.isDeviceSupported();
+      return canCheck || supported;
     } catch (_) {
       return false;
     }
@@ -16,10 +19,18 @@ class BiometricGate {
   Future<bool> authenticate(String reason) async {
     if (kIsWeb) return false;
     try {
+      if (!await isAvailable) return false;
       return await _auth.authenticate(
         localizedReason: reason,
-        options: const AuthenticationOptions(biometricOnly: false, stickyAuth: true),
+        options: const AuthenticationOptions(
+          biometricOnly: false,
+          stickyAuth: true,
+          useErrorDialogs: true,
+          sensitiveTransaction: true,
+        ),
       );
+    } on PlatformException {
+      return false;
     } catch (_) {
       return false;
     }

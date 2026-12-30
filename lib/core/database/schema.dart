@@ -1,4 +1,4 @@
-const schemaVersion = 2;
+const schemaVersion = 4;
 
 const createStatements = <String>[
   '''
@@ -134,6 +134,10 @@ CREATE TABLE metric_types (
   unit TEXT NOT NULL DEFAULT '',
   category TEXT NOT NULL DEFAULT 'custom',
   value_kind TEXT NOT NULL DEFAULT 'number',
+  reference_low REAL,
+  reference_high REAL,
+  secondary_low REAL,
+  secondary_high REAL,
   is_system INTEGER NOT NULL DEFAULT 0,
   created_at TEXT NOT NULL
 )
@@ -299,13 +303,13 @@ const indexStatements = <String>[
 const seedMetricTypes = <Map<String, Object?>>[
   {'name': 'Weight', 'unit': 'kg', 'category': 'body', 'value_kind': 'number'},
   {'name': 'Height', 'unit': 'cm', 'category': 'body', 'value_kind': 'number'},
-  {'name': 'BMI', 'unit': 'kg/m²', 'category': 'body', 'value_kind': 'number'},
-  {'name': 'Blood pressure', 'unit': 'mmHg', 'category': 'vitals', 'value_kind': 'pair'},
-  {'name': 'Heart rate', 'unit': 'bpm', 'category': 'vitals', 'value_kind': 'number'},
-  {'name': 'Temperature', 'unit': '°C', 'category': 'vitals', 'value_kind': 'number'},
-  {'name': 'Oxygen saturation', 'unit': '%', 'category': 'vitals', 'value_kind': 'number'},
-  {'name': 'Blood glucose', 'unit': 'mg/dL', 'category': 'vitals', 'value_kind': 'number'},
-  {'name': 'Respiratory rate', 'unit': 'breaths/min', 'category': 'vitals', 'value_kind': 'number'},
+  {'name': 'BMI', 'unit': 'kg/m²', 'category': 'body', 'value_kind': 'number', 'reference_low': 18.5, 'reference_high': 24.9},
+  {'name': 'Blood pressure', 'unit': 'mmHg', 'category': 'vitals', 'value_kind': 'pair', 'reference_low': 90.0, 'reference_high': 139.0, 'secondary_low': 60.0, 'secondary_high': 89.0},
+  {'name': 'Heart rate', 'unit': 'bpm', 'category': 'vitals', 'value_kind': 'number', 'reference_low': 60.0, 'reference_high': 100.0},
+  {'name': 'Temperature', 'unit': '°C', 'category': 'vitals', 'value_kind': 'number', 'reference_low': 36.1, 'reference_high': 37.2},
+  {'name': 'Oxygen saturation', 'unit': '%', 'category': 'vitals', 'value_kind': 'number', 'reference_low': 95.0, 'reference_high': 100.0},
+  {'name': 'Blood glucose', 'unit': 'mg/dL', 'category': 'vitals', 'value_kind': 'number', 'reference_low': 70.0, 'reference_high': 180.0},
+  {'name': 'Respiratory rate', 'unit': 'breaths/min', 'category': 'vitals', 'value_kind': 'number', 'reference_low': 12.0, 'reference_high': 20.0},
 ];
 
 const seedLabTests = <Map<String, Object?>>[

@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/dates.dart';
+import '../../shared/save_feedback.dart';
 import '../../shared/widgets.dart';
 import '../../state/providers.dart';
 import '../forms/record_form_screen.dart';
@@ -176,12 +177,14 @@ class _ScheduleScreenState extends ConsumerState<ScheduleScreen> {
   }
 
   Future<void> _log(Map<String, Object?> dose, String status) async {
-    await ref.read(repositoryProvider).logDose(
-          memberId: dose['member_id'] as int,
-          medicationId: dose['medication_id'] as int,
-          scheduleId: dose['id'] as int,
-          status: status,
-        );
+    await SaveFeedback.run(context, () {
+      return ref.read(repositoryProvider).logDose(
+            memberId: dose['member_id'] as int,
+            medicationId: dose['medication_id'] as int,
+            scheduleId: dose['id'] as int,
+            status: status,
+          );
+    });
     refreshData(ref);
   }
 

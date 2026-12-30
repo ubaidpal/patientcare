@@ -25,7 +25,7 @@ Huawei phones that still run Android-compatible EMUI or HarmonyOS can install th
 - Monthly and yearly recorded-activity summaries
 - PDF and CSV reports
 - Encrypted backup and restore
-- Optional PIN lock and biometrics
+- Optional PIN lock and fingerprint / face unlock on Android, iOS, and Huawei
 - English and Urdu, including right-to-left layout
 
 ## Architecture
@@ -65,7 +65,40 @@ flutter run -d chrome
 flutter run -d android
 ```
 
-iOS builds require a Mac with Xcode.
+iOS builds require a Mac with Xcode. A Windows PC cannot produce a native iPhone install.
+
+### Run on iPhone
+
+**Option 1 — Safari now (works from this Windows PC)**  
+Build the web app, serve it on your local network, and open the address in Safari on the iPhone. The phone and the PC must be on the same Wi-Fi.
+
+```bash
+flutter build web --release
+flutter run -d web-server --web-hostname 0.0.0.0 --web-port 8080
+```
+
+Find the PC IPv4 address with `ipconfig`, then on the iPhone open `http://PC-IP:8080`. Use Share → Add to Home Screen for a full-screen icon with the PatientCare logo.
+
+Web records stay in that iPhone Safari storage. Export an encrypted backup before clearing Safari data.
+
+**Option 2 — Native iOS app (needs a Mac)**  
+On a Mac with Flutter and Xcode:
+
+```bash
+flutter pub get
+flutter run -d <iphone-id>
+```
+
+Connect the iPhone, trust the computer, and sign the app with your Apple ID in Xcode (Runner target → Signing & Capabilities). A paid Apple Developer account is required for TestFlight or the App Store.
+
+PatientCare 1.1 uses the teal family-and-cross icon. It does not use the Flutter logo.
+
+## About
+
+App made by Ubaid Ullah kareem Pal  
+Contact: ubaidullahpal@gmail.com  
+All copy Right Reserved © current year  
+Version 1.1.1
 
 ### Tests
 
@@ -83,7 +116,9 @@ flutter build apk --release
 flutter build appbundle --release
 ```
 
-Install the APK on Huawei through the device file manager or AppGallery-compatible sideload flow. Grant notification and biometric permissions when asked.
+Install the APK on Android or Huawei through the device file manager or AppGallery-compatible sideload flow. Grant notification and biometric permissions when asked.
+
+To use fingerprint or face unlock: set a PIN in Settings, keep **Use biometrics when available** on, then tap Lock now. The phone must already have a fingerprint or face enrolled in Android settings.
 
 iOS:
 
@@ -102,6 +137,8 @@ Serve the `build/web` folder from any static host. The web build keeps SQLite in
 ## Medical safety
 
 Recorded values and charts show history only. Reference ranges stored with lab results are the ranges you entered or the catalog defaults. They are not clinical conclusions.
+
+Measurement alerts use public tracking ranges. A 120/80 blood pressure reading is treated as normal. Alerts appear for blood pressure of 140/90 or higher, 180/120 or higher, or below 90/60, and for glucose below 70 mg/dL or at 200 mg/dL and higher. Elevated readings such as 130–139 / 85–89 can show a badge without a red alert.
 
 ## Build notes
 

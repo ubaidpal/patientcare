@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/dates.dart';
 import '../../data/models.dart';
 import '../../shared/date_fields.dart';
+import '../../shared/save_feedback.dart';
 import '../../state/providers.dart';
 
 class MemberFormScreen extends ConsumerStatefulWidget {
@@ -47,23 +48,25 @@ class _MemberFormScreenState extends ConsumerState<MemberFormScreen> {
   Future<void> _save() async {
     if (!_form.currentState!.validate()) return;
     final now = DateTime.now().toUtc().toIso8601String();
-    await ref.read(repositoryProvider).saveMember(
-          FamilyMember(
-            id: widget.member?.id,
-            fullName: _name.text.trim(),
-            relationship: _relationship.text.trim(),
-            dateOfBirth: _dob == null ? null : dateOnlyIso(_dob!),
-            sex: _sex,
-            bloodType: _blood,
-            heightCm: double.tryParse(_height.text.trim()),
-            emergencyContact: _contact.text.trim(),
-            emergencyPhone: _phone.text.trim(),
-            notes: _notes.text.trim(),
-            isPrimary: _primary,
-            createdAt: widget.member?.createdAt ?? now,
-            updatedAt: now,
-          ),
-        );
+    await SaveFeedback.run(context, () {
+      return ref.read(repositoryProvider).saveMember(
+            FamilyMember(
+              id: widget.member?.id,
+              fullName: _name.text.trim(),
+              relationship: _relationship.text.trim(),
+              dateOfBirth: _dob == null ? null : dateOnlyIso(_dob!),
+              sex: _sex,
+              bloodType: _blood,
+              heightCm: double.tryParse(_height.text.trim()),
+              emergencyContact: _contact.text.trim(),
+              emergencyPhone: _phone.text.trim(),
+              notes: _notes.text.trim(),
+              isPrimary: _primary,
+              createdAt: widget.member?.createdAt ?? now,
+              updatedAt: now,
+            ),
+          );
+    });
     refreshData(ref);
     if (mounted) Navigator.pop(context);
   }

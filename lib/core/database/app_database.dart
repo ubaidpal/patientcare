@@ -48,6 +48,40 @@ Future<void> migrateSchema(Database db, int oldVersion, int newVersion) async {
   if (oldVersion < 2) {
     await db.execute('ALTER TABLE lab_results ADD COLUMN document_id INTEGER');
   }
+  if (oldVersion < 3) {
+    await db.execute('ALTER TABLE metric_types ADD COLUMN reference_low REAL');
+    await db.execute('ALTER TABLE metric_types ADD COLUMN reference_high REAL');
+    await db.execute('ALTER TABLE metric_types ADD COLUMN secondary_low REAL');
+    await db.execute('ALTER TABLE metric_types ADD COLUMN secondary_high REAL');
+    for (final item in seedMetricTypes) {
+      await db.update(
+        'metric_types',
+        {
+          'reference_low': item['reference_low'],
+          'reference_high': item['reference_high'],
+          'secondary_low': item['secondary_low'],
+          'secondary_high': item['secondary_high'],
+        },
+        where: 'name = ?',
+        whereArgs: [item['name']],
+      );
+    }
+  }
+  if (oldVersion < 4) {
+    for (final item in seedMetricTypes) {
+      await db.update(
+        'metric_types',
+        {
+          'reference_low': item['reference_low'],
+          'reference_high': item['reference_high'],
+          'secondary_low': item['secondary_low'],
+          'secondary_high': item['secondary_high'],
+        },
+        where: 'name = ?',
+        whereArgs: [item['name']],
+      );
+    }
+  }
 }
 
 Future<void> seedCatalogs(Database db) async {

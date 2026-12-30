@@ -14,19 +14,54 @@ class LockScreen extends ConsumerStatefulWidget {
 class _LockScreenState extends ConsumerState<LockScreen> {
   final _pin = TextEditingController();
   String? _error;
+  bool _prompting = false;
+  bool _biometricsReady = false;
 
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) => _tryBiometric());
+    WidgetsBinding.instance.addPostFrameCallback((_) => _prepareBiometrics());
+  }
+
+  @override
+  void dispose() {
+    _pin.dispose();
+    super.dispose();
+  }
+
+  Future<void> _prepareBiometrics() async {
+    final enabled = await ref.read(repositoryProvider).setting('biometrics_enabled');
+    final available = await ref.read(biometricProvider).isAvailable;
+    if (!mounted) return;
+    setState(() => _biometricsReady = enabled == '1' && available);
+    if (_biometricsReady) {
+      await Future<void>.delayed(const Duration(milliseconds: 350));
+      if (mounted) await _tryBiometric();
+    }
   }
 
   Future<void> _tryBiometric() async {
+    if (_prompting) return;
     final enabled = await ref.read(repositoryProvider).setting('biometrics_enabled');
     if (enabled != '1') return;
-    final ok = await ref.read(biometricProvider).authenticate(ref.read(stringsProvider).t('biometricReason'));
-    if (ok && mounted) {
-      ref.read(lockedProvider.notifier).unlock();
+    final gate = ref.read(biometricProvider);
+    if (!await gate.isAvailable) {
+      if (mounted) {
+        setState(() {
+          _biometricsReady = false;
+          _error = ref.read(stringsProvider).t('biometricUnavailable');
+        });
+      }
+      return;
+    }
+    _prompting = true;
+    try {
+      final ok = await gate.authenticate(ref.read(stringsProvider).t('biometricReason'));
+      if (ok && mounted) {
+        ref.read(lockedProvider.notifier).unlock();
+      }
+    } finally {
+      _prompting = false;
     }
   }
 
@@ -69,7 +104,12 @@ class _LockScreenState extends ConsumerState<LockScreen> {
                 ),
                 const SizedBox(height: 16),
                 FilledButton(onPressed: _unlock, child: Text(s.t('unlock'))),
-                TextButton(onPressed: _tryBiometric, child: Text(s.t('enableBiometrics'))),
+                if (_biometricsReady)
+                  TextButton.icon(
+                    onPressed: _tryBiometric,
+                    icon: const Icon(Icons.fingerprint),
+                    label: Text(s.t('unlockBiometrics')),
+                  ),
               ],
             ),
           ),

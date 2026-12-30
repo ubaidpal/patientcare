@@ -6,8 +6,10 @@ import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/dates.dart';
+import '../../core/vitals.dart';
 import '../../data/models.dart';
 import '../../shared/date_fields.dart';
+import '../../shared/save_feedback.dart';
 import '../../state/providers.dart';
 
 enum RecordKind {
@@ -62,6 +64,7 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
   TimeOfDay _time = const TimeOfDay(hour: 8, minute: 0);
   final Set<int> _days = {1, 2, 3, 4, 5, 6, 7};
   String? _error;
+  int? _savedMetricTypeId;
 
   TextEditingController c(String key, [String fallback = '']) {
     return _fields.putIfAbsent(key, () => TextEditingController(text: '${widget.existing?[key] ?? fallback}'));
@@ -195,6 +198,11 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
 
   Future<void> _save() async {
     if (!_form.currentState!.validate()) return;
+    final saved = await SaveFeedback.run(context, _writeRecord);
+    if (saved && mounted) Navigator.pop(context, _savedMetricTypeId);
+  }
+
+  Future<bool> _writeRecord() async {
     final repo = ref.read(repositoryProvider);
     final now = DateTime.now().toUtc().toIso8601String();
     final memberId = widget.memberId;
@@ -252,11 +260,11 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
         final medicationId = _medicationId ?? (meds.isEmpty ? null : meds.first['id'] as int);
         if (medicationId == null) {
           setState(() => _error = s.t('addMedication'));
-          return;
+          return false;
         }
         if (_days.isEmpty) {
           setState(() => _error = s.t('chooseDays'));
-          return;
+          return false;
         }
         final id = await _upsert('medication_schedules', {
           'medication_id': medicationId,
@@ -272,21 +280,40 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
       case RecordKind.metric:
         final types = await repo.metricTypes();
         final typeId = _metricTypeId ?? (types.isEmpty ? null : types.first.id);
-        if (typeId == null || memberId == null) return;
+        if (typeId == null || memberId == null) return false;
+        MetricType? selected;
+        for (final type in types) {
+          if (type.id == typeId) selected = type;
+        }
+        final pair = selected?.valueKind == 'pair' || (selected?.name.toLowerCase().contains('blood pressure') ?? false);
+        final combined = parseBloodPressure(c('bp').text) ?? parseBloodPressure(c('value').text);
+        final systolic = combined?.systolic ?? parseMetricNumber(c('value').text);
+        final diastolic = combined?.diastolic ?? parseMetricNumber(c('value_secondary').text);
+        if (pair && (systolic == null || diastolic == null)) {
+          setState(() => _error = s.t('bpRequired'));
+          return false;
+        }
+        if (!pair && systolic == null && c('value').text.trim().isEmpty) {
+          setState(() => _error = s.t('required'));
+          return false;
+        }
         await repo.insert('health_metrics', {
           'member_id': memberId,
           'metric_type_id': typeId,
-          'value': double.tryParse(c('value').text.trim()),
-          'value_secondary': double.tryParse(c('value_secondary').text.trim()),
-          'text_value': c('text_value').text.trim(),
+          'value': systolic,
+          'value_secondary': pair ? diastolic : parseMetricNumber(c('value_secondary').text),
+          'text_value': pair && systolic != null && diastolic != null
+              ? '${formatMetricNumber(systolic)}/${formatMetricNumber(diastolic)}'
+              : c('value').text.trim(),
           'recorded_at': dateTimeIso(_dateTime ?? DateTime.now()),
           'notes': c('notes').text.trim(),
           'created_at': now,
         });
+        _savedMetricTypeId = typeId;
       case RecordKind.lab:
         final tests = await repo.labTests();
         final testId = _labTestId ?? (tests.isEmpty ? null : tests.first.id);
-        if (testId == null || memberId == null) return;
+        if (testId == null || memberId == null) return false;
         final documentId = await _saveAttachedDocument(
           memberId,
           c('title').text.trim().isEmpty ? 'Lab report' : c('title').text.trim(),
@@ -363,10 +390,10 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
           ),
         );
       case RecordKind.document:
-        if (memberId == null) return;
+        if (memberId == null) return false;
         if (_pickedBytes == null || _pickedName == null) {
           setState(() => _error = s.t('noFile'));
-          return;
+          return false;
         }
         await _saveAttachedDocument(
           memberId,
@@ -409,7 +436,7 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
         }
     }
     refreshData(ref);
-    if (mounted) Navigator.pop(context);
+    return true;
   }
 
   Future<void> _scheduleDoseReminders(int scheduleId, String dose) async {
@@ -660,18 +687,29 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
               for (final type in types) {
                 if (type.id == (_metricTypeId ?? (types.isEmpty ? null : types.first.id))) selected = type;
               }
-              final pair = selected?.valueKind == 'pair';
+              if (_metricTypeId == null && types.isNotEmpty) {
+                WidgetsBinding.instance.addPostFrameCallback((_) {
+                  if (!mounted || _metricTypeId != null) return;
+                  setState(() => _metricTypeId = types.first.id);
+                });
+              }
+              final pair = selected?.valueKind == 'pair' || (selected?.name.toLowerCase().contains('blood pressure') ?? false);
               return Column(
                 children: [
                   DropdownButtonFormField<int>(
+                    key: ValueKey(_metricTypeId ?? (types.isEmpty ? null : types.first.id)),
                     initialValue: _metricTypeId ?? (types.isEmpty ? null : types.first.id),
                     decoration: InputDecoration(labelText: t('measurements')),
                     items: [for (final type in types) DropdownMenuItem(value: type.id, child: Text('${type.name} (${type.unit})'))],
                     onChanged: (value) => setState(() => _metricTypeId = value),
                   ),
                   const SizedBox(height: 12),
-                  field(t, 'value', pair ? t('systolic') : t('value'), type: TextInputType.number),
-                  if (pair) field(t, 'value_secondary', t('diastolic'), type: TextInputType.number),
+                  if (pair) ...[
+                    field(t, 'bp', t('bpCombined'), type: TextInputType.text),
+                    field(t, 'value', t('systolic'), type: TextInputType.number, required: false),
+                    field(t, 'value_secondary', t('diastolic'), type: TextInputType.number),
+                  ] else
+                    field(t, 'value', t('value'), type: TextInputType.number, required: true),
                 ],
               );
             },

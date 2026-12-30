@@ -97,7 +97,10 @@ class MemberDashboardScreen extends ConsumerWidget {
                         : Column(
                             children: [
                               for (final metric in metrics.reversed.take(8))
-                                RecordTile(title: '${metric.metricName}: ${metric.displayValue}', subtitle: formatWhen(metric.recordedAt)),
+                                RecordTile(
+                                  title: '${metric.metricName}: ${metric.displayValue}',
+                                  subtitle: formatWhen(metric.recordedAt),
+                                ),
                             ],
                           ),
                   ),

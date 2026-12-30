@@ -6,6 +6,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/platform/file_out.dart';
 import '../../core/security/pin_hasher.dart';
+import '../../shared/credits.dart';
+import '../../shared/save_feedback.dart';
 import '../../state/providers.dart';
 
 class SettingsScreen extends ConsumerStatefulWidget {
@@ -20,6 +22,28 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   final _pin = TextEditingController();
   final _pinConfirm = TextEditingController();
   String? _message;
+  bool _lockEnabled = false;
+  bool _biometricsEnabled = false;
+  bool _biometricsAvailable = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadLockState();
+  }
+
+  Future<void> _loadLockState() async {
+    final repo = ref.read(repositoryProvider);
+    final lockEnabled = await repo.setting('lock_enabled') == '1';
+    final biometricsEnabled = await repo.setting('biometrics_enabled') == '1';
+    final available = await ref.read(biometricProvider).isAvailable;
+    if (!mounted) return;
+    setState(() {
+      _lockEnabled = lockEnabled;
+      _biometricsEnabled = biometricsEnabled;
+      _biometricsAvailable = available;
+    });
+  }
 
   Future<void> _backup() async {
     final s = ref.read(stringsProvider);
@@ -27,7 +51,10 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       setState(() => _message = s.t('passwordShort'));
       return;
     }
-    final payload = await ref.read(backupServiceProvider).createEncryptedBackup(_password.text.trim());
+    final payload = await SaveFeedback.run(
+      context,
+      () => ref.read(backupServiceProvider).createEncryptedBackup(_password.text.trim()),
+    );
     await shareTextFile(
       fileName: 'patientcare-backup.pcbk',
       contents: payload,
@@ -51,9 +78,13 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     if (confirmed != true) return;
     final picked = await FilePicker.platform.pickFiles(withData: true);
     if (picked == null || picked.files.isEmpty || picked.files.first.bytes == null) return;
+    if (!mounted) return;
     try {
       final payload = utf8.decode(picked.files.first.bytes!);
-      await ref.read(backupServiceProvider).restoreEncryptedBackup(payload, _password.text.trim());
+      await SaveFeedback.run(
+        context,
+        () => ref.read(backupServiceProvider).restoreEncryptedBackup(payload, _password.text.trim()),
+      );
       refreshData(ref);
       setState(() => _message = s.t('restoreSuccess'));
     } catch (_) {
@@ -72,10 +103,40 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       setState(() => _message = s.t('pinMismatch'));
       return;
     }
-    final hash = await PinHasher.hash(pin);
-    await ref.read(repositoryProvider).setSetting('pin_hash', hash);
-    await ref.read(repositoryProvider).setSetting('lock_enabled', '1');
+    final available = await ref.read(biometricProvider).isAvailable;
+    if (!mounted) return;
+    await SaveFeedback.run(context, () async {
+      final hash = await PinHasher.hash(pin);
+      await ref.read(repositoryProvider).setSetting('pin_hash', hash);
+      await ref.read(repositoryProvider).setSetting('lock_enabled', '1');
+      if (available) {
+        await ref.read(repositoryProvider).setSetting('biometrics_enabled', '1');
+      }
+    });
+    await _loadLockState();
     setState(() => _message = s.t('saved'));
+  }
+
+  Future<void> _setBiometrics(bool value) async {
+    final s = ref.read(stringsProvider);
+    if (!_lockEnabled) {
+      setState(() => _message = s.t('enableLockFirst'));
+      return;
+    }
+    if (value) {
+      if (!_biometricsAvailable) {
+        setState(() => _message = s.t('biometricUnavailable'));
+        return;
+      }
+      final ok = await ref.read(biometricProvider).authenticate(s.t('biometricReason'));
+      if (!ok) return;
+    }
+    await ref.read(repositoryProvider).setSetting('biometrics_enabled', value ? '1' : '0');
+    if (!mounted) return;
+    setState(() {
+      _biometricsEnabled = value;
+      _message = s.t('saved');
+    });
   }
 
   @override
@@ -113,19 +174,25 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             onPressed: () async {
               await ref.read(repositoryProvider).setSetting('lock_enabled', '0');
               await ref.read(repositoryProvider).setSetting('biometrics_enabled', '0');
+              await _loadLockState();
               setState(() => _message = s.t('saved'));
             },
             child: Text(s.t('disableLock')),
           ),
           SwitchListTile(
             title: Text(s.t('enableBiometrics')),
-            value: true,
-            onChanged: (value) async {
-              await ref.read(repositoryProvider).setSetting('biometrics_enabled', value ? '1' : '0');
-            },
+            subtitle: _biometricsAvailable ? null : Text(s.t('biometricUnavailable')),
+            value: _biometricsEnabled,
+            onChanged: _setBiometrics,
           ),
           FilledButton.tonal(
-            onPressed: () => ref.read(lockedProvider.notifier).lock(),
+            onPressed: () {
+              if (!_lockEnabled) {
+                setState(() => _message = s.t('enableLockFirst'));
+                return;
+              }
+              ref.read(lockedProvider.notifier).lock();
+            },
             child: Text(s.t('lockNow')),
           ),
           const Divider(height: 32),
@@ -136,6 +203,12 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           const SizedBox(height: 8),
           OutlinedButton(onPressed: _restore, child: Text(s.t('restoreBackup'))),
           if (_message != null) ...[const SizedBox(height: 12), Text(_message!)],
+          const Divider(height: 32),
+          Text(s.t('about'), style: Theme.of(context).textTheme.titleMedium),
+          const SizedBox(height: 12),
+          Center(child: Image.asset('assets/icon.png', width: 72, height: 72)),
+          const SizedBox(height: 12),
+          const AppCredits(),
         ],
       ),
     );

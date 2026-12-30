@@ -2,7 +2,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/dates.dart';
+import '../../core/vitals.dart';
 import '../../data/models.dart';
+import '../../shared/history_chart.dart';
 import '../../shared/widgets.dart';
 import '../../state/providers.dart';
 import '../family/member_dashboard_screen.dart';
@@ -97,6 +99,49 @@ class HomeScreen extends ConsumerWidget {
                     children: [
                       _memberHeader(context, s, data.member),
                       const SizedBox(height: 12),
+                      FutureBuilder(
+                        future: Future.wait([
+                          ref.read(repositoryProvider).metrics(memberId),
+                          ref.read(repositoryProvider).listForMember('symptoms', memberId, orderBy: 'started_at DESC'),
+                        ]),
+                        builder: (context, snapshot) {
+                          if (!snapshot.hasData) return const SizedBox.shrink();
+                          final metrics = (snapshot.data![0] as List).cast<HealthMetric>();
+                          final symptoms = (snapshot.data![1] as List).cast<Map<String, Object?>>();
+                          final alerts = <String>[];
+                          HealthMetric? latestBp;
+                          HealthMetric? latestGlucose;
+                          for (final metric in metrics.reversed) {
+                            final name = metric.metricName.toLowerCase();
+                            if (latestBp == null && name.contains('blood pressure')) latestBp = metric;
+                            if (latestGlucose == null && name.contains('glucose')) latestGlucose = metric;
+                          }
+                          if (latestBp != null) {
+                            final assessment = assessBloodPressure(latestBp.chartValue, latestBp.chartSecondary);
+                            if (assessment.alarming) {
+                              alerts.add('${latestBp.metricName} ${latestBp.displayValue}: ${s.t(assessment.labelKey)}');
+                            }
+                          }
+                          if (latestGlucose != null) {
+                            final assessment = assessGlucose(latestGlucose.chartValue);
+                            if (assessment.alarming) {
+                              alerts.add('${latestGlucose.metricName} ${latestGlucose.displayValue}: ${s.t(assessment.labelKey)}');
+                            }
+                          }
+                          for (final symptom in symptoms.take(3)) {
+                            final severity = (symptom['severity'] as num?)?.toInt() ?? 1;
+                            final assessment = assessSeverity(severity);
+                            if (assessment.alarming) {
+                              alerts.add('${symptom['name']} · ${s.t('severity')} $severity: ${s.t(assessment.labelKey)}');
+                            }
+                          }
+                          if (alerts.isEmpty) return const SizedBox.shrink();
+                          return Padding(
+                            padding: const EdgeInsets.only(bottom: 12),
+                            child: AlertBanner(messages: [s.t('alertDisclaimer'), ...alerts]),
+                          );
+                        },
+                      ),
                       SectionCard(
                         title: s.t('todayMeds'),
                         child: data.todayDoses.isEmpty

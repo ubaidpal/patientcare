@@ -119,6 +119,33 @@ void main() {
     expect(history.first['value'], '13.2');
   });
 
+  test('stores blood pressure as systolic and diastolic values', () async {
+    final now = DateTime.now().toUtc().toIso8601String();
+    final id = await repo.saveMember(
+      FamilyMember(fullName: 'Sana', createdAt: now, updatedAt: now),
+    );
+    final types = await repo.metricTypes();
+    final bp = types.firstWhere((item) => item.name == 'Blood pressure');
+    await repo.insert('health_metrics', {
+      'member_id': id,
+      'metric_type_id': bp.id,
+      'value': 120,
+      'value_secondary': 80,
+      'text_value': '120/80',
+      'recorded_at': now,
+      'notes': '',
+      'created_at': now,
+    });
+    final metrics = await repo.metrics(id, typeId: bp.id);
+    expect(metrics, hasLength(1));
+    expect(metrics.first.displayValue, '120/80 mmHg');
+    expect(bp.valueKind, 'pair');
+    expect(bp.referenceLow, 90);
+    expect(bp.referenceHigh, 139);
+    expect(bp.secondaryLow, 60);
+    expect(bp.secondaryHigh, 89);
+  });
+
   test('deleting a member cascades related records', () async {
     final now = DateTime.now().toUtc().toIso8601String();
     final id = await repo.saveMember(
