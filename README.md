@@ -6,9 +6,9 @@ PatientCare stores personal and family medical records on the device. It is a tr
 
 The original brief used the names PatientCare and FatherCare. This build uses **PatientCare** because the records belong to any family member.
 
-## Why Flutter
+## Why Flutter Languages Choose
 
-The first specification mentioned React Native. Flutter is used here because one codebase can ship Android, iOS, web, and Huawei Android builds with local SQLite, local notifications, and device file storage.
+Flutter is used here because one codebase can ship Android, iOS, web, and Huawei Android builds with local SQLite, local notifications, and device file storage.
 
 Huawei phones that still run Android-compatible EMUI or HarmonyOS can install the Android APK or AAB. Local reminders do not depend on Google Play Services. HarmonyOS NEXT devices that cannot install Android packages should use the web build in the device browser.
 
