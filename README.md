@@ -20,10 +20,12 @@ Huawei phones that still run Android-compatible EMUI or HarmonyOS can install th
 - Generic and custom health measurements with history charts
 - Laboratory tests, reference ranges, attached reports, and trend charts
 - Doctors, hospitals, appointments, and custom reminders
-- Medical documents stored in app storage, including camera or gallery photos
+- Medical documents stored in app storage, including camera or gallery photos, with in-app image and PDF viewing grouped by date
+- Doctor visit audio recording, MP3 import, and playback
+- Editing of saved measurements such as blood pressure
 - Date and time pickers for every dated record
 - Monthly and yearly recorded-activity summaries
-- PDF and CSV reports
+- PDF and CSV reports with timestamps as `yyyy-MM-dd hh:mm:ss AM/PM`
 - Encrypted backup and restore
 - Optional PIN lock and fingerprint / face unlock on Android, iOS, and Huawei
 - English and Urdu, including right-to-left layout
@@ -98,7 +100,7 @@ PatientCare 1.1 uses the teal family-and-cross icon. It does not use the Flutter
 App made by Ubaid Ullah kareem Pal  
 Contact: ubaidullahpal@gmail.com  
 All copy Right Reserved © current year  
-Version 1.1.1
+Version 1.2.0
 
 ### Tests
 

@@ -1,7 +1,10 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'dart:typed_data';
+
 import 'package:patientcare/core/backup/backup_crypto.dart';
 import 'package:patientcare/core/backup/backup_service.dart';
 import 'package:patientcare/core/database/app_database.dart';
+import 'package:patientcare/core/dates.dart';
 import 'package:patientcare/core/export/exporters.dart';
 import 'package:patientcare/core/security/pin_hasher.dart';
 import 'package:patientcare/data/health_repository.dart';
@@ -41,6 +44,56 @@ void main() {
     expect((await repo.members()).single.fullName, 'Sara');
   });
 
+  test('backup restore keeps uploaded report bytes and doctor audio', () async {
+    final db = await openAppDatabase(path: inMemoryDatabasePath, factory: databaseFactoryFfi);
+    addTearDown(db.close);
+    final repo = HealthRepository(db);
+    final now = DateTime.now().toUtc().toIso8601String();
+    final memberId = await repo.saveMember(FamilyMember(fullName: 'Nadia', createdAt: now, updatedAt: now));
+    final documentId = await repo.insert('medical_documents', {
+      'member_id': memberId,
+      'title': 'Lab scan',
+      'category': 'lab',
+      'file_name': 'scan.pdf',
+      'file_path': 'old-phone/scan.pdf',
+      'mime_type': 'application/pdf',
+      'file_size': 4,
+      'document_date': '2026-12-31',
+      'notes': '',
+      'created_at': now,
+    });
+    await db.insert('document_blobs', {
+      'document_id': documentId,
+      'bytes': Uint8List.fromList([1, 2, 3, 4]),
+    });
+    final audioId = await repo.insert('doctor_audio', {
+      'member_id': memberId,
+      'title': 'Visit notes',
+      'recorded_at': now,
+      'duration_seconds': 12,
+      'file_name': 'visit.mp3',
+      'file_path': 'old-phone/visit.mp3',
+      'mime_type': 'audio/mpeg',
+      'notes': '',
+      'created_at': now,
+    });
+    await db.insert('audio_blobs', {
+      'audio_id': audioId,
+      'bytes': Uint8List.fromList([9, 8, 7]),
+    });
+    final backup = BackupService(repo);
+    final payload = await backup.createEncryptedBackup('family-secret');
+    await repo.deleteMember(memberId);
+    await backup.restoreEncryptedBackup(payload, 'family-secret');
+    final docs = await repo.listForMember('medical_documents', (await repo.members()).single.id!);
+    expect(docs, hasLength(1));
+    final blob = await db.query('document_blobs');
+    expect(blob, hasLength(1));
+    expect(blob.first['bytes'], isA<List<int>>());
+    final audio = await db.query('audio_blobs');
+    expect(audio, hasLength(1));
+  });
+
   test('CSV and PDF exports include the member name or measurements', () async {
     final db = await openAppDatabase(path: inMemoryDatabasePath, factory: databaseFactoryFfi);
     addTearDown(db.close);
@@ -61,5 +114,11 @@ void main() {
     expect(csv, contains('70.5'));
     final pdf = await exporter.memberPdf(id);
     expect(pdf.length, greaterThan(100));
+    expect(csv, contains(RegExp(r'\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2} (AM|PM)')));
+  });
+
+  test('export timestamps use year-month-day and AM/PM', () {
+    expect(formatExportDateTime('2026-12-31T17:05:09.000'), matches(RegExp(r'^2026-12-31 \d{2}:05:09 (AM|PM)$')));
+    expect(formatExportNow(DateTime(2026, 12, 31, 17, 5, 9)), '2026-12-31 05:05:09 PM');
   });
 }

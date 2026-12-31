@@ -1,13 +1,17 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
+import '../storage/audio_store.dart';
+import '../storage/document_store.dart';
 import '../../data/health_repository.dart';
 import 'backup_crypto.dart';
 
 class BackupService {
-  BackupService(this.repository);
+  BackupService(this.repository, {this.documents, this.audio});
 
   final HealthRepository repository;
+  final DocumentStore? documents;
+  final AudioStore? audio;
 
   Future<String> createEncryptedBackup(String password) async {
     final dump = await repository.dumpAll();
@@ -54,5 +58,7 @@ class BackupService {
       }).toList();
     });
     await repository.restoreDump(dump);
+    await documents?.rehydrateAll();
+    await audio?.rehydrateAll();
   }
 }

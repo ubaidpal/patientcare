@@ -1,9 +1,11 @@
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/platform/file_bytes.dart';
 import '../../core/platform/file_out.dart';
 import '../../core/security/pin_hasher.dart';
 import '../../shared/credits.dart';
@@ -55,9 +57,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       context,
       () => ref.read(backupServiceProvider).createEncryptedBackup(_password.text.trim()),
     );
-    await shareTextFile(
+    await shareBytes(
       fileName: 'patientcare-backup.pcbk',
-      contents: payload,
+      bytes: Uint8List.fromList(utf8.encode(payload)),
       mimeType: 'application/octet-stream',
     );
     setState(() => _message = s.t('backupSuccess'));
@@ -76,11 +78,16 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       ),
     );
     if (confirmed != true) return;
-    final picked = await FilePicker.platform.pickFiles(withData: true);
-    if (picked == null || picked.files.isEmpty || picked.files.first.bytes == null) return;
+    final picked = await FilePicker.platform.pickFiles(withData: true, withReadStream: true);
+    if (picked == null || picked.files.isEmpty) return;
+    final bytes = await readPickedFile(picked.files.first);
+    if (bytes == null || bytes.isEmpty) {
+      setState(() => _message = s.t('invalidBackup'));
+      return;
+    }
     if (!mounted) return;
     try {
-      final payload = utf8.decode(picked.files.first.bytes!);
+      final payload = utf8.decode(bytes, allowMalformed: false);
       await SaveFeedback.run(
         context,
         () => ref.read(backupServiceProvider).restoreEncryptedBackup(payload, _password.text.trim()),
@@ -151,6 +158,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           Text(s.t('privacyBanner')),
           const SizedBox(height: 8),
           Text(s.t('backupWarning')),
+          const SizedBox(height: 8),
+          Text(s.t('backupIncludesFiles')),
           const SizedBox(height: 8),
           Text(s.t('huaweiNote')),
           const SizedBox(height: 16),

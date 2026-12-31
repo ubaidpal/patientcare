@@ -2,9 +2,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/platform/file_out.dart';
+import '../../shared/date_groups.dart';
 import '../../shared/widgets.dart';
 import '../../state/providers.dart';
 import '../forms/record_form_screen.dart';
+import 'audio_visit_screen.dart';
 import 'document_viewer.dart';
 
 class RecordsScreen extends ConsumerStatefulWidget {
@@ -46,6 +48,7 @@ class _RecordsScreenState extends ConsumerState<RecordsScreen> {
                 ref.read(repositoryProvider).listForMember('allergies', memberId),
                 ref.read(repositoryProvider).summary(memberId, from: DateTime(now.year, now.month, 1), to: now),
                 ref.read(repositoryProvider).summary(memberId, from: DateTime(now.year, 1, 1), to: now),
+                ref.read(repositoryProvider).listForMember('doctor_audio', memberId, orderBy: 'recorded_at DESC'),
               ]),
               builder: (context, snapshot) {
                 if (!snapshot.hasData) return const Center(child: CircularProgressIndicator());
@@ -58,6 +61,7 @@ class _RecordsScreenState extends ConsumerState<RecordsScreen> {
                 final allergies = snapshot.data![6] as List<Map<String, Object?>>;
                 final monthly = snapshot.data![7];
                 final yearly = snapshot.data![8];
+                final audio = snapshot.data![9] as List<Map<String, Object?>>;
                 final query = _search.text.trim().toLowerCase();
                 bool match(String value) => query.isEmpty || value.toLowerCase().contains(query);
                 return ListView(
@@ -78,6 +82,7 @@ class _RecordsScreenState extends ConsumerState<RecordsScreen> {
                         for (final entry in {
                           'all': s.t('all'),
                           'documents': s.t('documents'),
+                          'audio': s.t('doctorAudio'),
                           'notes': s.t('notes'),
                           'procedures': s.t('procedures'),
                           'conditions': s.t('conditions'),
@@ -118,23 +123,18 @@ class _RecordsScreenState extends ConsumerState<RecordsScreen> {
                     ),
                     const SizedBox(height: 12),
                     if (_category == 'all' || _category == 'documents')
-                      _section(
+                      _documentSection(
                         context,
                         s,
-                        s.t('documents'),
-                        docs.where((row) => match('${row['title']}') || match('${row['category']}')).toList(),
-                        'title',
-                        RecordKind.document,
+                        docs.where((row) => match('${row['title']}') || match('${row['category']}') || match('${row['file_name']}')).toList(),
                         memberId,
-                        'medical_documents',
-                        onOpen: (row) => openStoredDocument(
-                          context,
-                          ref,
-                          documentId: row['id'] as int,
-                          filePath: '${row['file_path'] ?? ''}',
-                          fileName: '${row['file_name'] ?? row['title']}',
-                          mimeType: '${row['mime_type'] ?? 'application/octet-stream'}',
-                        ),
+                      ),
+                    if (_category == 'all' || _category == 'audio')
+                      _audioSection(
+                        context,
+                        s,
+                        audio.where((row) => match('${row['title']}') || match('${row['notes']}')).toList(),
+                        memberId,
                       ),
                     if (_category == 'all' || _category == 'notes')
                       _section(context, s, s.t('notes'), notes.where((row) => match('${row['title']}') || match('${row['body']}')).toList(), 'title', RecordKind.note, memberId, 'medical_notes'),
@@ -271,6 +271,107 @@ class _RecordsScreenState extends ConsumerState<RecordsScreen> {
                     ),
                 ],
               ),
+      ),
+    );
+  }
+
+  Widget _documentSection(
+    BuildContext context,
+    dynamic s,
+    List<Map<String, Object?>> docs,
+    int memberId,
+  ) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: SectionCard(
+        title: s.t('documents'),
+        addLabel: s.t('add'),
+        onAdd: () => Navigator.push(context, MaterialPageRoute(builder: (_) => RecordFormScreen(kind: RecordKind.document, memberId: memberId))),
+        child: DateGroupedList(
+          rows: docs,
+          dateOf: (row) => '${row['document_date'] ?? row['created_at'] ?? ''}',
+          empty: Text(s.t('empty')),
+          itemBuilder: (row) => RecordTile(
+            title: '${row['title'] ?? ''}',
+            subtitle: '${row['category'] ?? ''} · ${row['file_name'] ?? ''} · ${formatWhen('${row['document_date'] ?? ''}')}',
+            onTap: () => openStoredDocument(
+              context,
+              ref,
+              documentId: row['id'] as int,
+              filePath: '${row['file_path'] ?? ''}',
+              fileName: '${row['file_name'] ?? row['title']}',
+              mimeType: '${row['mime_type'] ?? 'application/octet-stream'}',
+            ),
+            trailing: Wrap(
+              children: [
+                IconButton(
+                  tooltip: s.t('edit'),
+                  onPressed: () => Navigator.push(
+                    context,
+                    MaterialPageRoute(builder: (_) => RecordFormScreen(kind: RecordKind.document, memberId: memberId, existing: row)),
+                  ),
+                  icon: const Icon(Icons.edit_outlined),
+                ),
+                IconButton(
+                  tooltip: s.t('openDocument'),
+                  onPressed: () => openStoredDocument(
+                    context,
+                    ref,
+                    documentId: row['id'] as int,
+                    filePath: '${row['file_path'] ?? ''}',
+                    fileName: '${row['file_name'] ?? row['title']}',
+                    mimeType: '${row['mime_type'] ?? 'application/octet-stream'}',
+                  ),
+                  icon: const Icon(Icons.open_in_new),
+                ),
+                IconButton(
+                  onPressed: () async {
+                    if (!await confirmDelete(context, s.t('confirmDelete'))) return;
+                    await ref.read(documentStoreProvider).delete(row['id'] as int, '${row['file_path'] ?? ''}');
+                    await ref.read(repositoryProvider).delete('medical_documents', row['id'] as int);
+                    refreshData(ref);
+                  },
+                  icon: const Icon(Icons.delete_outline),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _audioSection(
+    BuildContext context,
+    dynamic s,
+    List<Map<String, Object?>> rows,
+    int memberId,
+  ) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: SectionCard(
+        title: s.t('doctorAudio'),
+        addLabel: s.t('add'),
+        onAdd: () => Navigator.push(context, MaterialPageRoute(builder: (_) => AudioVisitScreen(memberId: memberId))),
+        child: DateGroupedList(
+          rows: rows,
+          dateOf: (row) => '${row['recorded_at'] ?? ''}',
+          empty: Text(s.t('empty')),
+          itemBuilder: (row) => RecordTile(
+            title: '${row['title'] ?? ''}',
+            subtitle: '${row['file_name'] ?? ''} · ${formatWhen('${row['recorded_at'] ?? ''}')}',
+            onTap: () => Navigator.push(
+              context,
+              MaterialPageRoute(builder: (_) => AudioVisitScreen(memberId: memberId, existing: row)),
+            ),
+            onDelete: () async {
+              if (!await confirmDelete(context, s.t('confirmDelete'))) return;
+              await ref.read(audioStoreProvider).delete(row['id'] as int, '${row['file_path'] ?? ''}');
+              await ref.read(repositoryProvider).delete('doctor_audio', row['id'] as int);
+              refreshData(ref);
+            },
+          ),
+        ),
       ),
     );
   }

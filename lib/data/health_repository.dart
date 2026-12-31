@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:sqflite/sqflite.dart';
 
 import '../core/database/schema.dart';
@@ -309,8 +311,8 @@ ORDER BY a.scheduled_at ASC
         final rows = dump[table] ?? const [];
         for (final row in rows) {
           final values = Map<String, Object?>.from(row);
-          if (table == 'document_blobs' && values['bytes'] is List) {
-            values['bytes'] = values['bytes'];
+          if (values['bytes'] is List && values['bytes'] is! Uint8List) {
+            values['bytes'] = Uint8List.fromList(List<int>.from(values['bytes'] as List));
           }
           await txn.insert(table, values);
         }

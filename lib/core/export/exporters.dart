@@ -2,12 +2,12 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:csv/csv.dart';
-import 'package:intl/intl.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 
 import '../../data/health_repository.dart';
 import '../../data/models.dart';
+import '../dates.dart';
 
 class ReportExporter {
   ReportExporter(this.repository);
@@ -27,7 +27,7 @@ class ReportExporter {
           section,
           '${item[titleKey] ?? ''}',
           '${item[detailKey] ?? ''}',
-          whenKey.isEmpty ? '' : '${item[whenKey] ?? ''}',
+          whenKey.isEmpty ? '' : formatExportDateTime('${item[whenKey] ?? ''}'),
           '${item['notes'] ?? ''}',
         ]);
       }
@@ -44,11 +44,11 @@ class ReportExporter {
     await add('document', 'medical_documents', 'title', detailKey: 'category', whenKey: 'document_date');
     final logs = await repository.adherenceLogs(memberId, limit: 200);
     for (final log in logs) {
-      rows.add(['adherence', '${log['med_name'] ?? ''}', '${log['status'] ?? ''}', '${log['scheduled_at'] ?? ''}', '${log['notes'] ?? ''}']);
+      rows.add(['adherence', '${log['med_name'] ?? ''}', '${log['status'] ?? ''}', formatExportDateTime('${log['scheduled_at'] ?? ''}'), '${log['notes'] ?? ''}']);
     }
     final metrics = await repository.metrics(memberId);
     for (final metric in metrics) {
-      rows.add(['measurement', metric.metricName, metric.displayValue, metric.recordedAt, metric.notes]);
+      rows.add(['measurement', metric.metricName, metric.displayValue, formatExportDateTime(metric.recordedAt), metric.notes]);
     }
     return const ListToCsvConverter().convert(rows);
   }
@@ -61,7 +61,7 @@ class ReportExporter {
     final dashboard = await repository.dashboard(memberId);
     final metrics = await repository.metrics(memberId);
     final doc = pw.Document();
-    final generated = DateFormat.yMMMd().add_jm().format(DateTime.now());
+    final generated = formatExportNow();
     doc.addPage(
       pw.MultiPage(
         pageFormat: PdfPageFormat.a4,
@@ -72,7 +72,7 @@ class ReportExporter {
           pw.SizedBox(height: 12),
           pw.Text(member.fullName, style: pw.TextStyle(fontSize: 16, fontWeight: pw.FontWeight.bold)),
           pw.Text('Relationship: ${member.relationship}'),
-          pw.Text('Date of birth: ${member.dateOfBirth ?? '-'}'),
+          pw.Text('Date of birth: ${member.dateOfBirth == null || member.dateOfBirth!.isEmpty ? '-' : formatExportDateTime(member.dateOfBirth)}'),
           pw.Text('Blood type: ${member.bloodType.isEmpty ? '-' : member.bloodType}'),
           pw.Text('Generated on $generated'),
           pw.SizedBox(height: 16),
@@ -85,7 +85,7 @@ class ReportExporter {
           pw.SizedBox(height: 8),
           pw.Header(level: 1, text: 'Measurements'),
           if (metrics.isEmpty) pw.Text('None recorded.'),
-          ...metrics.map((m) => pw.Bullet(text: '${m.metricName}: ${m.displayValue} (${m.recordedAt})')),
+          ...metrics.map((m) => pw.Bullet(text: '${m.metricName}: ${m.displayValue} (${formatExportDateTime(m.recordedAt)})')),
         ],
       ),
     );
@@ -98,7 +98,7 @@ class ReportExporter {
       children: [
         pw.Header(level: 1, text: title),
         if (items.isEmpty) pw.Text('None recorded.'),
-        ...items.map((item) => pw.Bullet(text: '${item.title} ${item.subtitle} ${item.when ?? ''}'.trim())),
+        ...items.map((item) => pw.Bullet(text: '${item.title} ${item.subtitle} ${formatExportDateTime(item.when)}'.trim())),
         pw.SizedBox(height: 8),
       ],
     );

@@ -4,6 +4,7 @@ final _dateOnly = DateFormat('yyyy-MM-dd');
 final _displayDate = DateFormat.yMMMd();
 final _displayDateTime = DateFormat.yMMMd().add_jm();
 final _displayTime = DateFormat.jm();
+final _exportDateTime = DateFormat('yyyy-MM-dd hh:mm:ss a');
 
 String dateOnlyIso(DateTime value) => _dateOnly.format(value);
 
@@ -28,6 +29,24 @@ String formatStoredDate(String? raw, {bool withTime = false}) {
     return _displayDate.format(value);
   }
   return _displayDateTime.format(value);
+}
+
+String formatExportDateTime(String? raw) {
+  if (raw == null || raw.trim().isEmpty) return '';
+  final value = parseStoredDate(raw);
+  if (value == null) return raw.trim();
+  if (raw.trim().length == 10) {
+    return '${_dateOnly.format(value)} 12:00:00 AM';
+  }
+  return _exportDateTime.format(value);
+}
+
+String formatExportNow([DateTime? value]) => _exportDateTime.format(value ?? DateTime.now());
+
+String calendarDayKey(String? raw) {
+  final value = parseStoredDate(raw);
+  if (value == null) return raw?.trim().isNotEmpty == true ? raw!.trim() : 'undated';
+  return _dateOnly.format(value);
 }
 
 String formatStoredTime(String? raw) {

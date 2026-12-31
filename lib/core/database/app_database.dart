@@ -82,6 +82,33 @@ Future<void> migrateSchema(Database db, int oldVersion, int newVersion) async {
       );
     }
   }
+  if (oldVersion < 5) {
+    await db.execute('''
+CREATE TABLE doctor_audio (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  member_id INTEGER NOT NULL,
+  doctor_id INTEGER,
+  title TEXT NOT NULL,
+  recorded_at TEXT NOT NULL,
+  duration_seconds INTEGER NOT NULL DEFAULT 0,
+  file_name TEXT NOT NULL,
+  file_path TEXT NOT NULL DEFAULT '',
+  mime_type TEXT NOT NULL DEFAULT 'audio/mpeg',
+  notes TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL,
+  FOREIGN KEY (member_id) REFERENCES family_members(id) ON DELETE CASCADE,
+  FOREIGN KEY (doctor_id) REFERENCES doctors(id) ON DELETE SET NULL
+)
+''');
+    await db.execute('''
+CREATE TABLE audio_blobs (
+  audio_id INTEGER PRIMARY KEY,
+  bytes BLOB NOT NULL,
+  FOREIGN KEY (audio_id) REFERENCES doctor_audio(id) ON DELETE CASCADE
+)
+''');
+    await db.execute('CREATE INDEX idx_audio_member ON doctor_audio(member_id, recorded_at)');
+  }
 }
 
 Future<void> seedCatalogs(Database db) async {

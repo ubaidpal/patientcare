@@ -40,11 +40,11 @@ void main() {
     expect(find.text('Add family member'), findsWidgets);
   });
 
-  testWidgets('splash shows version 1.1 credits and current-year copyright', (tester) async {
+  testWidgets('splash shows version 1.2 credits and current-year copyright', (tester) async {
     await tester.pumpWidget(const MaterialApp(home: SplashScreen(status: 'Opening local records')));
     await tester.pump();
     expect(find.text('PatientCare'), findsOneWidget);
-    expect(find.text('Version 1.1.1'), findsOneWidget);
+    expect(find.text('Version 1.2.0'), findsOneWidget);
     expect(find.text('App made by Ubaid Ullah kareem Pal'), findsOneWidget);
     expect(find.text('Contact: ubaidullahpal@gmail.com'), findsOneWidget);
     expect(find.text('All copy Right Reserved © ${DateTime.now().year}'), findsOneWidget);

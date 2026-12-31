@@ -1,4 +1,4 @@
-const schemaVersion = 4;
+const schemaVersion = 5;
 
 const createStatements = <String>[
   '''
@@ -248,6 +248,30 @@ CREATE TABLE document_blobs (
 )
 ''',
   '''
+CREATE TABLE doctor_audio (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  member_id INTEGER NOT NULL,
+  doctor_id INTEGER,
+  title TEXT NOT NULL,
+  recorded_at TEXT NOT NULL,
+  duration_seconds INTEGER NOT NULL DEFAULT 0,
+  file_name TEXT NOT NULL,
+  file_path TEXT NOT NULL DEFAULT '',
+  mime_type TEXT NOT NULL DEFAULT 'audio/mpeg',
+  notes TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL,
+  FOREIGN KEY (member_id) REFERENCES family_members(id) ON DELETE CASCADE,
+  FOREIGN KEY (doctor_id) REFERENCES doctors(id) ON DELETE SET NULL
+)
+''',
+  '''
+CREATE TABLE audio_blobs (
+  audio_id INTEGER PRIMARY KEY,
+  bytes BLOB NOT NULL,
+  FOREIGN KEY (audio_id) REFERENCES doctor_audio(id) ON DELETE CASCADE
+)
+''',
+  '''
 CREATE TABLE medical_procedures (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   member_id INTEGER NOT NULL,
@@ -298,6 +322,7 @@ const indexStatements = <String>[
   'CREATE INDEX idx_documents_member ON medical_documents(member_id)',
   'CREATE INDEX idx_procedures_member ON medical_procedures(member_id)',
   'CREATE INDEX idx_notes_member ON medical_notes(member_id, note_date)',
+  'CREATE INDEX idx_audio_member ON doctor_audio(member_id, recorded_at)',
 ];
 
 const seedMetricTypes = <Map<String, Object?>>[
@@ -328,6 +353,8 @@ const seedLabTests = <Map<String, Object?>>[
 const backupTables = <String>[
   'family_members',
   'doctors',
+  'doctor_audio',
+  'audio_blobs',
   'medical_conditions',
   'symptoms',
   'allergies',

@@ -10,6 +10,7 @@ import '../../state/providers.dart';
 import '../family/member_dashboard_screen.dart';
 import '../family/member_form_screen.dart';
 import '../forms/record_form_screen.dart';
+import '../records/audio_visit_screen.dart';
 
 class HomeScreen extends ConsumerWidget {
   const HomeScreen({super.key});
@@ -88,6 +89,14 @@ class HomeScreen extends ConsumerWidget {
                     _action(context, s.t('addLab'), RecordKind.lab, memberId, Icons.science_outlined),
                     _action(context, s.t('addNote'), RecordKind.note, memberId, Icons.notes_outlined),
                     _action(context, s.t('addReminder'), RecordKind.reminder, memberId, Icons.notifications_outlined),
+                    ActionChip(
+                      avatar: const Icon(Icons.mic_none, size: 18),
+                      label: Text(s.t('recordDoctorVisit')),
+                      onPressed: () => Navigator.push(
+                        context,
+                        MaterialPageRoute(builder: (_) => AudioVisitScreen(memberId: memberId)),
+                      ),
+                    ),
                   ],
                 ),
               ),

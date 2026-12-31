@@ -144,6 +144,13 @@ void main() {
     expect(bp.referenceHigh, 139);
     expect(bp.secondaryLow, 60);
     expect(bp.secondaryHigh, 89);
+    await repo.update('health_metrics', metrics.first.id!, {
+      'value': 118,
+      'value_secondary': 76,
+      'text_value': '118/76',
+    });
+    final updated = await repo.metrics(id, typeId: bp.id);
+    expect(updated.first.displayValue, '118/76 mmHg');
   });
 
   test('deleting a member cascades related records', () async {

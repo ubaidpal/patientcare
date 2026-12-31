@@ -7,6 +7,7 @@ import '../core/export/exporters.dart';
 import '../core/l10n/app_strings.dart';
 import '../core/notifications/notification_service.dart';
 import '../core/security/biometric_gate.dart';
+import '../core/storage/audio_store.dart';
 import '../core/storage/document_store.dart';
 import '../data/health_repository.dart';
 import '../data/models.dart';
@@ -23,8 +24,16 @@ final documentStoreProvider = Provider<DocumentStore>((ref) {
   return DocumentStore(ref.watch(databaseProvider));
 });
 
+final audioStoreProvider = Provider<AudioStore>((ref) {
+  return AudioStore(ref.watch(databaseProvider));
+});
+
 final backupServiceProvider = Provider<BackupService>((ref) {
-  return BackupService(ref.watch(repositoryProvider));
+  return BackupService(
+    ref.watch(repositoryProvider),
+    documents: ref.watch(documentStoreProvider),
+    audio: ref.watch(audioStoreProvider),
+  );
 });
 
 final exporterProvider = Provider<ReportExporter>((ref) {

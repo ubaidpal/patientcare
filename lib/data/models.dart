@@ -175,6 +175,23 @@ class HealthMetric {
     if (systolic != null) return '${formatMetricNumber(systolic)} $unit'.trim();
     return textValue;
   }
+
+  Map<String, Object?> toFormMap() {
+    final pair = chartValue != null && chartSecondary != null
+        ? '${formatMetricNumber(chartValue!)}/${formatMetricNumber(chartSecondary!)}'
+        : textValue;
+    return {
+      'id': id,
+      'member_id': memberId,
+      'metric_type_id': metricTypeId,
+      'value': chartValue == null ? '' : formatMetricNumber(chartValue!),
+      'value_secondary': chartSecondary == null ? '' : formatMetricNumber(chartSecondary!),
+      'bp': pair,
+      'text_value': textValue,
+      'recorded_at': recordedAt,
+      'notes': notes,
+    };
+  }
 }
 
 class LabTest {

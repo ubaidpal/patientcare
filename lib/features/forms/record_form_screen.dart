@@ -6,6 +6,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/dates.dart';
+import '../../core/platform/file_bytes.dart';
 import '../../core/vitals.dart';
 import '../../data/models.dart';
 import '../../shared/date_fields.dart';
@@ -96,6 +97,9 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
       final parts = time.split(':');
       _time = TimeOfDay(hour: int.tryParse(parts.first) ?? 8, minute: int.tryParse(parts[1]) ?? 0);
     }
+    if (widget.kind == RecordKind.document && existing != null) {
+      _pickedName = '${existing['file_name'] ?? ''}';
+    }
   }
 
   String _defaultStatus() {
@@ -135,10 +139,16 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
   }
 
   Future<void> _pickFile() async {
-    final result = await FilePicker.platform.pickFiles(withData: true);
+    final result = await FilePicker.platform.pickFiles(
+      withData: true,
+      withReadStream: true,
+      type: FileType.custom,
+      allowedExtensions: const ['pdf', 'png', 'jpg', 'jpeg', 'webp'],
+    );
     if (result == null || result.files.isEmpty) return;
     final file = result.files.first;
-    _setPicked(file.name, file.bytes, _mimeFor(file.name, file.extension));
+    final bytes = await readPickedFile(file);
+    _setPicked(file.name, bytes, _mimeFor(file.name, file.extension));
   }
 
   Future<void> _pickImage(ImageSource source) async {
@@ -297,7 +307,7 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
           setState(() => _error = s.t('required'));
           return false;
         }
-        await repo.insert('health_metrics', {
+        final metricValues = <String, Object?>{
           'member_id': memberId,
           'metric_type_id': typeId,
           'value': systolic,
@@ -307,20 +317,30 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
               : c('value').text.trim(),
           'recorded_at': dateTimeIso(_dateTime ?? DateTime.now()),
           'notes': c('notes').text.trim(),
-          'created_at': now,
-        });
+        };
+        final existingMetricId = widget.existing?['id'] as int?;
+        if (existingMetricId == null) {
+          metricValues['created_at'] = now;
+          await repo.insert('health_metrics', metricValues);
+        } else {
+          await repo.update('health_metrics', existingMetricId, metricValues);
+        }
         _savedMetricTypeId = typeId;
       case RecordKind.lab:
         final tests = await repo.labTests();
         final testId = _labTestId ?? (tests.isEmpty ? null : tests.first.id);
         if (testId == null || memberId == null) return false;
-        final documentId = await _saveAttachedDocument(
-          memberId,
-          c('title').text.trim().isEmpty ? 'Lab report' : c('title').text.trim(),
-          'lab',
-          c('notes').text.trim(),
-        );
-        await repo.insert('lab_results', {
+        final existingLabId = widget.existing?['id'] as int?;
+        var documentId = widget.existing?['document_id'] as int?;
+        if (_pickedBytes != null) {
+          documentId = await _saveAttachedDocument(
+            memberId,
+            c('title').text.trim().isEmpty ? 'Lab report' : c('title').text.trim(),
+            'lab',
+            c('notes').text.trim(),
+          );
+        }
+        final labValues = <String, Object?>{
           'member_id': memberId,
           'lab_test_id': testId,
           'doctor_id': _doctorId,
@@ -332,8 +352,13 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
           'lab_name': c('lab_name').text.trim(),
           'notes': c('notes').text.trim(),
           'document_id': documentId,
-          'created_at': now,
-        });
+        };
+        if (existingLabId == null) {
+          labValues['created_at'] = now;
+          await repo.insert('lab_results', labValues);
+        } else {
+          await repo.update('lab_results', existingLabId, labValues);
+        }
       case RecordKind.appointment:
         final when = _dateTime ?? DateTime.now().add(const Duration(hours: 1));
         final id = await _upsert('appointments', {
@@ -391,16 +416,39 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
         );
       case RecordKind.document:
         if (memberId == null) return false;
-        if (_pickedBytes == null || _pickedName == null) {
+        final existingDocId = widget.existing?['id'] as int?;
+        if (existingDocId == null && (_pickedBytes == null || _pickedName == null)) {
           setState(() => _error = s.t('noFile'));
           return false;
         }
-        await _saveAttachedDocument(
-          memberId,
-          c('title').text.trim().isEmpty ? _pickedName! : c('title').text.trim(),
-          _category,
-          c('notes').text.trim(),
-        );
+        if (existingDocId == null) {
+          await _saveAttachedDocument(
+            memberId,
+            c('title').text.trim().isEmpty ? _pickedName! : c('title').text.trim(),
+            _category,
+            c('notes').text.trim(),
+          );
+        } else {
+          await repo.update('medical_documents', existingDocId, {
+            'title': c('title').text.trim().isEmpty ? '${widget.existing?['title'] ?? ''}' : c('title').text.trim(),
+            'category': _category,
+            'document_date': _date == null ? dateOnlyIso(DateTime.now()) : dateOnlyIso(_date!),
+            'notes': c('notes').text.trim(),
+          });
+          if (_pickedBytes != null && _pickedName != null) {
+            final path = await ref.read(documentStoreProvider).save(
+                  documentId: existingDocId,
+                  fileName: _pickedName!,
+                  bytes: Uint8List.fromList(_pickedBytes!),
+                );
+            await repo.update('medical_documents', existingDocId, {
+              'file_name': _pickedName,
+              'file_path': path,
+              'mime_type': _pickedMime,
+              'file_size': _pickedBytes!.length,
+            });
+          }
+        }
       case RecordKind.customMetric:
         await repo.addMetricType(name: c('name').text.trim(), unit: c('unit').text.trim());
       case RecordKind.customLab:

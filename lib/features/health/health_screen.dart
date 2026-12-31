@@ -125,6 +125,19 @@ class _HealthScreenState extends ConsumerState<HealthScreen> {
                             RecordTile(
                               title: '${metric.metricName}: ${metric.displayValue}',
                               subtitle: formatWhen(metric.recordedAt),
+                              onTap: () async {
+                                final savedType = await Navigator.push<int>(
+                                  context,
+                                  MaterialPageRoute(
+                                    builder: (_) => RecordFormScreen(
+                                      kind: RecordKind.metric,
+                                      memberId: memberId,
+                                      existing: metric.toFormMap(),
+                                    ),
+                                  ),
+                                );
+                                if (savedType != null && mounted) setState(() => _typeId = savedType);
+                              },
                               trailing: RangeBadge(
                                 assessment: _metricAssessment(metric, selectedType),
                                 label: s.t(_metricAssessment(metric, selectedType).labelKey),
@@ -181,6 +194,12 @@ class _HealthScreenState extends ConsumerState<HealthScreen> {
                               title: '${lab['test_name']}: ${lab['value']} ${lab['unit'] ?? lab['default_unit'] ?? ''}',
                               subtitle:
                                   '${formatWhen('${lab['tested_at'] ?? ''}')} · ${s.t('referenceRange')}: ${lab['reference_low'] ?? lab['catalog_low'] ?? '-'} – ${lab['reference_high'] ?? lab['catalog_high'] ?? '-'}',
+                              onTap: () => Navigator.push(
+                                context,
+                                MaterialPageRoute(
+                                  builder: (_) => RecordFormScreen(kind: RecordKind.lab, memberId: memberId, existing: lab),
+                                ),
+                              ),
                               trailing: RangeBadge(
                                 assessment: assessLab(
                                   double.tryParse('${lab['value']}'),

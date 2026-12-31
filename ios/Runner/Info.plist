@@ -14,6 +14,8 @@
 	<string>PatientCare can attach photos of medical documents stored on this device.</string>
 	<key>NSCameraUsageDescription</key>
 	<string>PatientCare can capture photos of prescriptions and lab reports for local storage.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>PatientCare can record doctor visit audio and store it only on this device.</string>
 	<key>UIFileSharingEnabled</key>
 	<true/>
 	<key>LSSupportsOpeningDocumentsInPlace</key>

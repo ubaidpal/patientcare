@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../shared/widgets.dart';
 import '../../state/providers.dart';
 import '../forms/record_form_screen.dart';
+import '../records/document_viewer.dart';
 import 'member_form_screen.dart';
 
 class MemberDashboardScreen extends ConsumerWidget {
@@ -82,7 +83,7 @@ class MemberDashboardScreen extends ConsumerWidget {
                   _mapBlock(context, ref, s.t('conditions'), conditions, 'name', 'status', 'diagnosed_on', RecordKind.condition, 'medical_conditions'),
                   _namedBlock(context, ref, s.t('allergies'), data.allergies, RecordKind.allergy),
                   _namedBlock(context, ref, s.t('medications'), data.activeMedications, RecordKind.medication),
-                  _namedBlock(context, ref, s.t('labs'), data.recentLabs, RecordKind.lab),
+                  _namedBlock(context, ref, s.t('labs'), data.recentLabs, RecordKind.lab, memberId),
                   _namedBlock(context, ref, s.t('upcoming'), data.upcomingAppointments, RecordKind.appointment),
                   _mapBlock(context, ref, s.t('symptoms'), symptoms, 'name', 'severity', 'started_at', RecordKind.symptom, 'symptoms'),
                   _mapBlock(context, ref, s.t('procedures'), procedures, 'name', 'hospital', 'procedure_date', RecordKind.procedure, 'medical_procedures'),
@@ -100,6 +101,16 @@ class MemberDashboardScreen extends ConsumerWidget {
                                 RecordTile(
                                   title: '${metric.metricName}: ${metric.displayValue}',
                                   subtitle: formatWhen(metric.recordedAt),
+                                  onTap: () => Navigator.push(
+                                    context,
+                                    MaterialPageRoute(
+                                      builder: (_) => RecordFormScreen(
+                                        kind: RecordKind.metric,
+                                        memberId: memberId,
+                                        existing: metric.toFormMap(),
+                                      ),
+                                    ),
+                                  ),
                                 ),
                             ],
                           ),
@@ -115,7 +126,7 @@ class MemberDashboardScreen extends ConsumerWidget {
     );
   }
 
-  Widget _namedBlock(BuildContext context, WidgetRef ref, String title, List items, RecordKind kind) {
+  Widget _namedBlock(BuildContext context, WidgetRef ref, String title, List items, RecordKind kind, [int? editMemberId]) {
     final s = ref.watch(stringsProvider);
     return Padding(
       padding: const EdgeInsets.only(top: 12),
@@ -131,6 +142,21 @@ class MemberDashboardScreen extends ConsumerWidget {
                     RecordTile(
                       title: item.title,
                       subtitle: [item.subtitle, formatWhen(item.when)].where((e) => e.toString().isNotEmpty).join(' · '),
+                      onTap: () => Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => RecordFormScreen(
+                            kind: kind,
+                            memberId: editMemberId ?? memberId,
+                            existing: item.extra.isEmpty
+                                ? {
+                                    'id': item.id,
+                                    'member_id': item.memberId,
+                                  }
+                                : item.extra,
+                          ),
+                        ),
+                      ),
                     ),
                 ],
               ),
@@ -165,7 +191,14 @@ class MemberDashboardScreen extends ConsumerWidget {
                       title: '${row[titleKey] ?? ''}',
                       subtitle: ['${row[subtitleKey] ?? ''}', formatWhen('${row[whenKey] ?? ''}')].where((e) => e.isNotEmpty).join(' · '),
                       onTap: kind == RecordKind.document
-                          ? null
+                          ? () => openStoredDocument(
+                                context,
+                                ref,
+                                documentId: row['id'] as int,
+                                filePath: '${row['file_path'] ?? ''}',
+                                fileName: '${row['file_name'] ?? row['title']}',
+                                mimeType: '${row['mime_type'] ?? 'application/octet-stream'}',
+                              )
                           : () => Navigator.push(
                                 context,
                                 MaterialPageRoute(

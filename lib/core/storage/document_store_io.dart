@@ -51,6 +51,21 @@ class DocumentStore {
     return null;
   }
 
+  Future<void> rehydrateAll() async {
+    final rows = await db.query('medical_documents');
+    for (final row in rows) {
+      final id = row['id'] as int;
+      final bytes = await read(id, '');
+      if (bytes == null) continue;
+      final path = await save(
+        documentId: id,
+        fileName: '${row['file_name'] ?? 'document'}',
+        bytes: bytes,
+      );
+      await db.update('medical_documents', {'file_path': path}, where: 'id = ?', whereArgs: [id]);
+    }
+  }
+
   Future<void> delete(int documentId, String path) async {
     if (path.isNotEmpty && !path.startsWith('blob:')) {
       final file = File(path);

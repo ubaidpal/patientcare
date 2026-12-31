@@ -29,6 +29,8 @@ class DocumentStore {
     return null;
   }
 
+  Future<void> rehydrateAll() async {}
+
   Future<void> delete(int documentId, String path) async {
     await db.delete('document_blobs', where: 'document_id = ?', whereArgs: [documentId]);
   }
